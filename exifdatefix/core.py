@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import datetime
 import logging
 import dateutil.parser as parser
@@ -8,12 +9,15 @@ import piexif
 logger = logging.getLogger(__name__)
 logger.addHandler(logging.NullHandler())
 
+_IMG_FORMAT = "IMG_%Y%m%d_%H%M%S.jpg"
+_NUMBERED_IMG = re.compile(r"(IMG_[0-9]{8}_[0-9]{6})_(?:BURST)?[0-9]+\.jpg", re.I)
+
 DATETIME_PARSE_FORMATS = [
     "threema-%Y%m%d-%H%M%S%f.jpg",
     "IMG-%Y%m%d-WA%f.jpg",
     "%Y%m%d_%H%M%S.jpg",
     "%Y%m%d_%H%M%S(%f).jpg",
-    "IMG_%Y%m%d_%H%M%S.jpg",
+    _IMG_FORMAT,
     "VideoCapture_%Y%m%d-%H%M%S.jpg",
     "image-%Y%d%m-%H%M%S.jpg",
     "image-%Y%d%m-%H%M%S (%f).jpg",
@@ -75,8 +79,14 @@ class ImageDateHandler:
                 date = parser.parse(datestring, fuzzy_with_tokens=False, fuzzy=False)
             except ValueError:
                 for date_format in self.datetime_parse_formats:
+                    candidate = datestring
+                    if date_format == _IMG_FORMAT:
+                        # Burst and copy numbers are counters, not fractional seconds.
+                        match = _NUMBERED_IMG.fullmatch(datestring)
+                        if match:
+                            candidate = match.group(1) + ".jpg"
                     try:
-                        date = datetime.strptime(datestring, date_format)
+                        date = datetime.strptime(candidate, date_format)
                     except ValueError:
                         continue  # If current format doesn't match, try next
                     else:

@@ -18,6 +18,38 @@ def test_extract_image_files_jpg_and_png():
     assert sorted(files) == sorted(expected_files)
 
 
+def test_extract_filename_dates_for_numbered_images(tmp_path):
+    handler = ImageDateHandler(str(tmp_path))
+    handler.image_files = [
+        "IMG_20241219_174549_BURST006.jpg",
+        "IMG_20250529_131934_1.jpg",
+        "IMG_20240229_010203_123.JPG",
+        "IMG_20241219_174549.jpg",
+        "IMG_20250229_010203_1.jpg",
+        "IMG_20241219_174549_BURST.jpg",
+        "IMG_20241219_174549_1_edit.jpg",
+    ]
+    handler.extract_filename_dates()
+    assert handler.get_filename_dates() == [
+        datetime(2024, 12, 19, 17, 45, 49),
+        datetime(2025, 5, 29, 13, 19, 34),
+        datetime(2024, 2, 29, 1, 2, 3),
+        datetime(2024, 12, 19, 17, 45, 49),
+        None,
+        None,
+        None,
+    ]
+
+
+def test_numbered_images_respect_custom_formats(tmp_path):
+    handler = ImageDateHandler(
+        str(tmp_path), datetime_parse_formats=("IMG_%Y%m%d_%H%M%S_%f.jpg",)
+    )
+    handler.image_files = ["IMG_20250529_131934_1.jpg", "IMG_20250529_131934_BURST001.jpg"]
+    handler.extract_filename_dates()
+    assert handler.get_filename_dates() == [datetime(2025, 5, 29, 13, 19, 34, 100000), None]
+
+
 def test_extract_exif_dates():
     handler = ImageDateHandler(SAMPLES_DIR)
     exif_dates = handler.get_exif_dates()
